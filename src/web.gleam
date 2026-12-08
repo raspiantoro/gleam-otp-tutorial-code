@@ -27,12 +27,12 @@ pub fn handler(cfg: Config, req: Request) -> Response {
   case path {
     ["tracker", ..rest] -> router.handle_request(cfg, req, rest)
     ["registry", "down"] -> {
-      registry.down(cfg.registry_name |> process.named_subject)
+      registry.down(cfg.tracker.registry_name |> process.named_subject)
       wisp.response(200)
     }
     ["agent_factory", "down"] -> {
       let _ =
-        cfg.agent_factory_name
+        cfg.tracker.agent_factory_name
         |> process.named_subject
         |> process.subject_owner
         |> result.map(fn(pid) { proc_lib_stop(pid, Normal, 5000) })

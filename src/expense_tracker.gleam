@@ -1,4 +1,4 @@
-import config.{type Config, Config}
+import config.{type Config, Config, TrackerConfig}
 import envoy
 import gleam/erlang/process
 import gleam/int
@@ -28,8 +28,10 @@ pub fn start() {
   let config =
     Config(
       web_port:,
-      registry_name: process.new_name("registry_actor"),
-      agent_factory_name: process.new_name("agent_factory"),
+      tracker: TrackerConfig(
+        registry_name: process.new_name("registry_actor"),
+        agent_factory_name: process.new_name("agent_factory"),
+      ),
     )
 
   let assert Ok(_) = start_supervision_tree(config)

@@ -27,7 +27,7 @@ pub fn handle_request(
 }
 
 fn get_all(cfg: Config, tracker_name: String) -> Response {
-  let subject = process.named_subject(cfg.registry_name)
+  let subject = process.named_subject(cfg.tracker.registry_name)
 
   case registry.get_agent(subject, tracker_name) {
     Error(_) -> wisp.internal_server_error()
@@ -42,7 +42,7 @@ fn get_all(cfg: Config, tracker_name: String) -> Response {
 fn add_expense(cfg: Config, req: Request, tracker_name: String) -> Response {
   use body <- wisp.require_json(req)
   let created_expense = {
-    let subject = process.named_subject(cfg.registry_name)
+    let subject = process.named_subject(cfg.tracker.registry_name)
 
     use agent <- result.try(
       registry.get_agent(subject, tracker_name)
@@ -72,7 +72,7 @@ fn get_monthly(cfg: Config, tracker_name: String) -> Response {
     |> instant.as_local_date
     |> date.get_month_year
 
-  let subject = process.named_subject(cfg.registry_name)
+  let subject = process.named_subject(cfg.tracker.registry_name)
 
   case registry.get_agent(subject, tracker_name) {
     Error(_) -> wisp.internal_server_error()
@@ -90,7 +90,7 @@ fn get_summary(cfg: Config, tracker_name: String) -> Response {
     |> instant.as_local_date
     |> date.get_month_year
 
-  let subject = process.named_subject(cfg.registry_name)
+  let subject = process.named_subject(cfg.tracker.registry_name)
 
   case registry.get_agent(subject, tracker_name) {
     Error(_) -> wisp.internal_server_error()
