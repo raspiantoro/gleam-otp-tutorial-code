@@ -1,4 +1,5 @@
 import constants
+import disk/storage
 import gleam/dict
 import gleam/erlang/process.{type Subject}
 import gleam/io
@@ -26,51 +27,37 @@ pub opaque type Message {
   MonthlySummary(month: calendar.Month, year: Int, reply_to: Subject(Summary))
 }
 
-fn handle_message(
-  state: Catalog,
-  message: Message,
-) -> actor.Next(Catalog, Message) {
-  case message {
-    Add(create_expense, reply_to) -> {
-      let #(new_expense, new_state) = catalog.add_expense(state, create_expense)
-      actor.send(reply_to, new_expense)
-      actor.continue(new_state)
-    }
-
-    GetAll(reply_to) -> {
-      process.send(reply_to, catalog.all(state) |> dict.values)
-      actor.continue(state)
-    }
-
-    MonthlyDetail(month:, year:, reply_to:) -> {
-      process.send(
-        reply_to,
-        catalog.monthly_detail(state, month:, year:) |> dict.values,
-      )
-      actor.continue(state)
-    }
-
-    MonthlySummary(month:, year:, reply_to:) -> {
-      process.send(reply_to, catalog.monthly_summary(state, month:, year:))
-      actor.continue(state)
-    }
-  }
+type State {
+  State(
+    name: String,
+    storage_name: process.Name(storage.Message(Catalog)),
+    catalog: Catalog,
+  )
 }
 
 pub fn start(
-  name: String,
-) -> Result(actor.Started(Subject(Message)), actor.StartError) {
-  io.println("Starting agent: " <> name)
+  storage_name: process.Name(storage.Message(Catalog)),
+) -> fn(String) -> Result(actor.Started(Subject(Message)), actor.StartError) {
+  fn(name) {
+    io.println("Starting agent: " <> name)
 
-  let state = catalog.new()
+    let catalog =
+      process.named_subject(storage_name)
+      |> storage.get(name)
 
-  actor.new(state)
-  |> actor.on_message(handle_message)
-  |> actor.start
+    let state = State(name:, storage_name:, catalog:)
+
+    actor.new(state)
+    |> actor.on_message(handle_message)
+    |> actor.start
+  }
 }
 
-pub fn supervised(agent_factory_name: AgentFactoryName) {
-  factory_supervisor.worker_child(start)
+pub fn supervised(
+  agent_factory_name: AgentFactoryName,
+  storage_name: process.Name(storage.Message(Catalog)),
+) {
+  factory_supervisor.worker_child(start(storage_name))
   |> factory_supervisor.named(agent_factory_name)
   |> factory_supervisor.supervised
 }
@@ -100,4 +87,44 @@ pub fn monthly_summary(
   year year: Int,
 ) -> Summary {
   actor.call(agent, constants.timeout, MonthlySummary(month, year, _))
+}
+
+fn handle_message(
+  state: State,
+  message: Message,
+) -> actor.Next(State, Message) {
+  case message {
+    Add(create_expense, reply_to) -> {
+      let #(new_expense, new_catalog) =
+        catalog.add_expense(state.catalog, create_expense)
+
+      actor.send(reply_to, new_expense)
+
+      process.named_subject(state.storage_name)
+      |> storage.write(new_catalog, state.name)
+
+      actor.continue(State(..state, catalog: new_catalog))
+    }
+
+    GetAll(reply_to) -> {
+      process.send(reply_to, catalog.all(state.catalog) |> dict.values)
+      actor.continue(state)
+    }
+
+    MonthlyDetail(month:, year:, reply_to:) -> {
+      process.send(
+        reply_to,
+        catalog.monthly_detail(state.catalog, month:, year:) |> dict.values,
+      )
+      actor.continue(state)
+    }
+
+    MonthlySummary(month:, year:, reply_to:) -> {
+      process.send(
+        reply_to,
+        catalog.monthly_summary(state.catalog, month:, year:),
+      )
+      actor.continue(state)
+    }
+  }
 }
