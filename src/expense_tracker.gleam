@@ -1,4 +1,5 @@
 import config.{type Config, Config, TrackerConfig}
+import disk/storage.{Codec}
 import envoy
 import gleam/erlang/process
 import gleam/int
@@ -6,7 +7,6 @@ import gleam/io
 import gleam/otp/actor
 import gleam/otp/static_supervisor.{type Supervisor}
 import gleam/result
-import storage/store.{Codec}
 import tracker/catalog
 import tracker/codec
 import tracker/supervisor as tracker_supervisor
@@ -18,7 +18,7 @@ fn start_supervision_tree(config: Config) -> actor.StartResult(Supervisor) {
   static_supervisor.new(static_supervisor.OneForOne)
   |> static_supervisor.add(tracker_supervisor.supervised(config))
   |> static_supervisor.add(web.supervised(config))
-  |> static_supervisor.add(store.supervised(
+  |> static_supervisor.add(storage.supervised(
     spec: config.storage.spec,
     name: config.storage.process_name,
   ))
@@ -45,7 +45,7 @@ pub fn start() {
       ),
       storage: config.StorageConfig(
         process_name: process.new_name("storage_actor"),
-        spec: store.Spec(
+        spec: storage.Spec(
           storage_path:,
           filename: "expenses",
           default_value: catalog.new,

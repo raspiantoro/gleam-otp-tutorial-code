@@ -1,5 +1,5 @@
+import disk/storage.{type Message as StorageMessage}
 import gleam/erlang/process
-import storage/store.{type Message as StorageMessage}
 import tracker/agent.{type AgentFactoryName}
 import tracker/catalog.{type Catalog}
 import tracker/registry.{type Message as RegistryMessage}
@@ -18,6 +18,6 @@ pub type TrackerConfig {
 pub type StorageConfig {
   StorageConfig(
     process_name: process.Name(StorageMessage(Catalog)),
-    spec: store.Spec(Catalog),
+    spec: storage.Spec(Catalog),
   )
 }

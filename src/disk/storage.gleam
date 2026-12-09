@@ -18,13 +18,13 @@ type State(value) {
   )
 }
 
-pub type Codec(value) {
-  Codec(to_json: fn(value) -> Json, decoder: fn() -> Decoder(value))
-}
-
 pub opaque type Message(value) {
   Get(String, Subject(value))
   Write(String, value)
+}
+
+pub type Codec(value) {
+  Codec(to_json: fn(value) -> Json, decoder: fn() -> Decoder(value))
 }
 
 pub type Spec(value) {
