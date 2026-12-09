@@ -6,6 +6,9 @@ import gleam/io
 import gleam/otp/actor
 import gleam/otp/static_supervisor.{type Supervisor}
 import gleam/result
+import storage/store.{Codec}
+import tracker/catalog
+import tracker/codec
 import tracker/supervisor as tracker_supervisor
 import web
 
@@ -15,6 +18,10 @@ fn start_supervision_tree(config: Config) -> actor.StartResult(Supervisor) {
   static_supervisor.new(static_supervisor.OneForOne)
   |> static_supervisor.add(tracker_supervisor.supervised(config))
   |> static_supervisor.add(web.supervised(config))
+  |> static_supervisor.add(store.supervised(
+    spec: config.storage.spec,
+    name: config.storage.process_name,
+  ))
   |> static_supervisor.start
 }
 
@@ -25,12 +32,28 @@ pub fn start() {
     |> int.parse
     as "WEB_PORT must be a valid integer"
 
+  let storage_path =
+    envoy.get("STORAGE_PATH")
+    |> result.unwrap(".")
+
   let config =
     Config(
       web_port:,
       tracker: TrackerConfig(
         registry_name: process.new_name("registry_actor"),
         agent_factory_name: process.new_name("agent_factory"),
+      ),
+      storage: config.StorageConfig(
+        process_name: process.new_name("storage_actor"),
+        spec: store.Spec(
+          storage_path:,
+          filename: "expenses",
+          default_value: catalog.new,
+          codec: Codec(
+            to_json: codec.catalog_to_json,
+            decoder: codec.catalog_decoder,
+          ),
+        ),
       ),
     )
 

@@ -1,11 +1,13 @@
 import gleam/dynamic/decode.{type Decoder}
+import gleam/int
 import gleam/json
 import gleam/option
 import tempo.{type Date}
 import tempo/date
+import tracker/catalog.{type Catalog, Catalog}
 import tracker/expense.{
   type Category, type CategorySummary, type CreateExpense, type Expense,
-  type Summary, CreateExpense,
+  type Summary, CreateExpense, Expense, Other,
 }
 
 pub fn expense_to_json(entry: Expense) -> json.Json {
@@ -68,4 +70,52 @@ fn date_decoder() -> Decoder(Date) {
     Ok(date) -> decode.success(date)
     Error(_) -> decode.failure(date.literal("1970-01-01"), "Date")
   }
+}
+
+pub fn catalog_to_json(catalog: Catalog) -> json.Json {
+  json.object([
+    #("next_id", json.int(catalog.next_id)),
+    #("expenses", json.dict(catalog.expenses, int.to_string, expense_to_json)),
+  ])
+}
+
+pub fn catalog_decoder() -> Decoder(Catalog) {
+  use next_id <- decode.field("next_id", decode.int)
+  use expenses <- decode.field(
+    "expenses",
+    decode.dict(expenses_dict_id(), expense_decoder()),
+  )
+  decode.success(Catalog(next_id:, expenses:))
+}
+
+// we need this, because the Id in storage file is a String
+fn expenses_dict_id() -> Decoder(Int) {
+  use id <- decode.then(decode.string)
+  case int.parse(id) {
+    Ok(id) -> decode.success(id)
+    Error(_) -> decode.failure(0, "Id")
+  }
+}
+
+fn expense_decoder() -> Decoder(Expense) {
+  use id <- decode.field("id", decode.int)
+  use amount <- decode.field("amount", decode.float)
+  use category <- decode.field("category", category_decoder())
+  use date <- decode.field("date", date_decoder())
+  use note <- decode.optional_field(
+    "note",
+    option.None,
+    decode.optional(decode.string),
+  )
+
+  decode.success(Expense(id:, amount:, category:, date:, note:))
+}
+
+fn category_decoder() -> Decoder(Category) {
+  decode.one_of(decode.string |> decode.map(expense.category_from_string), or: [
+    {
+      use other <- decode.field("other", decode.string)
+      decode.success(Other(other))
+    },
+  ])
 }
